@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PharmaQuest 4.0: Fixed UI & Custom Modals</title>
+    <style>
+        :root {
+            --primary: #4facfe;
+            --secondary: #00f2fe;
+            --accent: #ff0055;
+            --success: #00b09b;
+            --warning: #f7b733;
+            --dark: #1a1a2e;
+            --glass: rgba(255, 255, 255, 0.1);
+            --glass-border: rgba(255, 255, 255, 0.2);
+            --text: #ffffff;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            color: var(--text);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Flash Overlays */
+        #flash-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 100;
+            opacity: 0;
+            transition: opacity 0.3s ease-out;
+        }
+
+        /* Custom Modal Overlay */
+        #modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(5px);
+            z-index: 200;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-box {
+            background: linear-gradient(135deg, #1a1a2e, #302b63);
+            border: 1px solid var(--glass-border);
+            padding: 30px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 0 30px rgba(0,0,0,0.5);
+            max-width: 90%;
+            width: 400px;
+            animation: pop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 20px;
+        }
+
+        #bg-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+        }
+
+        .app-container {
+            width: 90%;
+            max-width: 900px;
+            height: 90vh;
+            background: var(--glass);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.3s ease;
+        }
+
+        /* SCREENS */
+        .screen {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+            padding: 2rem;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            overflow-y: auto;
+            width: 100%;
+        }
+
+        .screen.active {
+            display: flex;
+            opacity: 1;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); }
+        ::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 4px; }
+
+        /* START SCREEN */
+        h1 {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            background: linear-gradient(to right, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 20px rgba(79, 172, 254, 0.5);
+        }
+
+        .settings-panel {
+            background: rgba(0,0,0,0.3);
+            padding: 20px;
+            border-radius: 15px;
+            width: 100%;
+            max-width: 500px;
+            margin-bottom: 2rem;
+            text-align: left;
+        }
+
+        .setting-row {
+            margin-bottom: 15px;
+        }
+
+        .setting-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--primary);
+            margin: 5px 0;
+            cursor: pointer;
+        }
+
+        /* Toggle Switch */
+        .toggle-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 15px;
+            background: rgba(255,255,255,0.05);
+            padding: 10px;
+            border-radius: 10px;
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 24px;
+        }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 24px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        input:checked + .slider { background-color: var(--primary); }
+        input:checked + .slider:before { transform: translateX(26px); }
+
+
+        .btn {
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            border: none;
+            border-radius: 50px;
+            background: linear-gradient(45deg, var(--primary), var(--secondary));
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 242, 254, 0.4);
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin: 10px;
+        }
+
+        .btn:hover {
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 8px 25px rgba(0, 242, 254, 0.6);
+        }
+
+        /* GAME SCREEN */
+        .hud {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            margin-bottom: 1rem;
+            font-weight: bold;
+            flex-shrink: 0;
+            padding-top: 10px;
+        }
+
+        .progress-bar-container {
+            width: 100%;
+            height: 6px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            margin-bottom: 20px;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary), var(--secondary));
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+
+        .timer-ring {
+            position: relative;
+            width: 60px;
+            height: 60px;
+        }
+        
+        .timer-ring svg {
+            transform: rotate(-90deg);
+            width: 100%;
+            height: 100%;
+        }
+
+        .timer-ring circle {
+            fill: none;
+            stroke-width: 5;
+        }
+        
+        .timer-bg { stroke: rgba(255,255,255,0.1); }
+        .timer-progress { 
+            stroke: var(--secondary); 
+            stroke-dasharray: 157; 
+            stroke-dashoffset: 0;
+            transition: stroke-dashoffset 1s linear, stroke 0.3s;
+        }
+
+        .timer-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        /* SHUFFLE ANIMATION CLASS */
+        .shuffle-enter {
+            animation: slideInRight 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+        }
+
+        @keyframes slideInRight {
+            0% { transform: translateX(100px) scale(0.9); opacity: 0; }
+            100% { transform: translateX(0) scale(1); opacity: 1; }
+        }
+
+        .question-card {
+            background: rgba(255,255,255,0.05);
+            padding: 2rem;
+            border-radius: 15px;
+            width: 100%;
+            margin-bottom: 1rem;
+            border: 1px solid var(--glass-border);
+            min-height: 150px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            position: relative;
+        }
+
+        .category-badge {
+            position: absolute;
+            top: -10px;
+            right: 20px;
+            background: var(--accent);
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            width: 100%;
+            flex-shrink: 0;
+        }
+
+        .option-btn {
+            background: rgba(255,255,255,0.08);
+            border: 1px solid var(--glass-border);
+            padding: 15px;
+            border-radius: 10px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 1rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .option-btn:hover {
+            background: rgba(255,255,255,0.15);
+            transform: translateY(-2px);
+        }
+
+        .option-btn.correct {
+            background: rgba(0, 176, 155, 0.6);
+            border-color: var(--success);
+            box-shadow: 0 0 15px var(--success);
+        }
+
+        .option-btn.wrong {
+            background: rgba(255, 0, 85, 0.6);
+            border-color: var(--accent);
+            animation: shake 0.5s;
+            box-shadow: 0 0 15px var(--accent);
+        }
+
+        .option-btn.disabled {
+            opacity: 0.5;
+            pointer-events: none;
+        }
+
+        /* Rational Area with TTS */
+        .feedback-area {
+            margin-top: 15px;
+            padding: 15px;
+            background: rgba(0,0,0,0.6);
+            border-radius: 10px;
+            width: 100%;
+            display: none;
+            text-align: left;
+            font-size: 0.9rem;
+            border-left: 4px solid var(--primary);
+            opacity: 0;
+            transform: translateY(20px);
+            transition: opacity 0.4s ease, transform 0.4s ease;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            position: relative;
+        }
+
+        .feedback-area.show-rational {
+            display: block;
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .tts-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: transparent;
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            cursor: pointer;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .tts-btn:hover { background: rgba(255,255,255,0.1); }
+
+        /* REVIEW SCREEN STYLES */
+        #review-container {
+            width: 100%;
+            max-height: 70vh;
+            overflow-y: auto;
+            text-align: left;
+            margin-top: 20px;
+        }
+
+        .review-card {
+            background: rgba(255,255,255,0.05);
+            margin-bottom: 15px;
+            padding: 15px;
+            border-radius: 10px;
+            border-left: 4px solid #ccc;
+        }
+
+        .review-card.correct { border-left-color: var(--success); }
+        .review-card.wrong { border-left-color: var(--accent); }
+
+        .review-q { font-weight: bold; margin-bottom: 10px; font-size: 1.1rem; }
+        .review-meta { font-size: 0.8rem; opacity: 0.7; margin-bottom: 5px; }
+        .review-opt { font-size: 0.9rem; padding: 5px; border-radius: 5px; margin: 2px 0; }
+        .review-opt.user-choice { border: 1px solid var(--text); background: rgba(255,255,255,0.1); }
+        .review-opt.correct-answer { color: var(--success); font-weight: bold; }
+        .review-opt.wrong-answer { color: var(--accent); text-decoration: line-through; }
+        .review-explanation { margin-top: 10px; font-size: 0.9rem; font-style: italic; color: #ddd; background: rgba(0,0,0,0.2); padding: 8px; border-radius: 5px; }
+
+        /* END SCREEN */
+        .score-circle {
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            border: 5px solid var(--primary);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            margin: 20px 0;
+            background: rgba(0,0,0,0.2);
+            box-shadow: 0 0 30px rgba(79, 172, 254, 0.3);
+        }
+
+        .score-number { font-size: 3rem; font-weight: bold; }
+
+        .badges-container {
+            display: flex;
+            gap: 10px;
+            margin: 20px 0;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .badge {
+            background: rgba(255,255,255,0.1);
+            padding: 5px 10px;
+            border-radius: 15px;
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        /* Updated End Button Styling */
+        .end-btn-small {
+            background: rgba(255, 0, 85, 0.2);
+            border: 1px solid var(--accent);
+            color: white;
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 50;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+            transition: all 0.2s ease;
+            backdrop-filter: blur(4px);
+            display: none; /* Hidden by default, shown in JS */
+        }
+        
+        .end-btn-small:hover { 
+            background: var(--accent); 
+            transform: scale(1.05);
+            box-shadow: 0 0 15px rgba(255, 0, 85, 0.4);
+        }
+
+        /* Animations */
+        @keyframes shake {
+            0% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-5px); }
+            100% { transform: translateX(0); }
+        }
+
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(255, 0, 85, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(255, 0, 85, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 0, 85, 0); }
+        }
+
+        .particle {
+            position: absolute;
+            pointer-events: none;
+            animation: pop 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+        }
+
+        @keyframes pop {
+            0% { transform: scale(0); opacity: 1; }
+            100% { transform: translate(var(--x), var(--y)) scale(1.5); opacity: 0; }
+        }
+
+        @media (max-width: 600px) {
+            .options-grid { grid-template-columns: 1fr; }
+            h1 { font-size: 2rem; }
+            .question-card { font-size: 1rem; min-height: 100px; }
+            .settings-panel { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Flash Overlay Div -->
+    <div id="flash-overlay"></div>
+
+    <!-- Custom Modal -->
+    <div id="modal-overlay">
+        <div class="modal-box">
+            <h2 style="margin-bottom: 15px;">End Quiz?</h2>
+            <p>Are you sure you want to finish now? Your current score will be final.</p>
+            <div class="modal-buttons">
+                <button class="btn" style="background: var(--accent); font-size: 1rem; padding: 10px 20px;" onclick="finalizeEndGame()">Yes, Finish</button>
+                <button class="btn" style="background: transparent; border: 1px solid white; font-size: 1rem; padding: 10px 20px;" onclick="closeModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <canvas id="bg-canvas"></canvas>
+
+    <div class="app-container">
+        <!-- GLOBAL BUTTON -->
+        <button id="end-quiz-btn" class="end-btn-small" onclick="showEndModal()">✕ End Quiz</button>
+
+        <!-- START SCREEN -->
+        <div id="start-screen" class="screen active">
+            <h1>PharmaQuest</h1>
+            <p>Pain Management & Infectious Diseases</p>
+            <br>
+            
+            <div class="settings-panel">
+                <!-- Question Count -->
+                <div class="setting-row">
+                    <div class="setting-label">
+                        <span>Questions</span>
+                        <span id="q-val" style="color:var(--secondary);">25</span>
+                    </div>
+                    <input type="range" id="q-count" min="5" max="50" value="25" step="5" oninput="playSound('click')">
+                </div>
+
+                <!-- Time Pressure -->
+                <div class="setting-row">
+                    <div class="setting-label">
+                        <span>Time per Question (sec)</span>
+                        <span id="time-val" style="color:var(--warning);">30</span>
+                    </div>
+                    <input type="range" id="time-setting" min="10" max="60" value="30" step="5" oninput="playSound('click')">
+                </div>
+
+                <!-- Sound Toggle -->
+                <div class="toggle-container">
+                    <span>🔊 Sound Effects</span>
+                    <label class="switch">
+                        <input type="checkbox" id="sound-toggle" checked onchange="playSound('click')">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </div>
+
+            <button class="btn" onclick="startGame()">Start Quiz</button>
+        </div>
+
+        <!-- GAME SCREEN -->
+        <div id="game-screen" class="screen" style="justify-content: flex-start; padding-top: 50px;">
+            
+            <div class="hud">
+                <div>
+                    <span style="font-size: 0.8rem; opacity: 0.7;">STREAK</span><br>
+                    <span id="streak-display" style="color: var(--warning);">🔥 0</span>
+                </div>
+                
+                <div class="timer-ring">
+                    <svg>
+                        <circle class="timer-bg" cx="30" cy="30" r="25"></circle>
+                        <circle class="timer-progress" id="timer-circle" cx="30" cy="30" r="25"></circle>
+                    </svg>
+                    <div class="timer-text" id="timer-text">30</div>
+                </div>
+
+                <div style="text-align: right;">
+                    <span style="font-size: 0.8rem; opacity: 0.7;">SCORE</span><br>
+                    <span id="score-display" style="color: var(--success);">0</span>
+                </div>
+            </div>
+
+            <div class="progress-bar-container">
+                <div class="progress-fill" id="progress-fill"></div>
+            </div>
+
+            <div id="game-content-area" style="width: 100%;">
+                <div class="question-card" id="question-text">
+                    <!-- Content injected by JS -->
+                </div>
+
+                <div class="options-grid" id="options-container">
+                    <!-- Options injected by JS -->
+                </div>
+
+                <!-- RATIONAL ANIMATION AREA -->
+                <div class="feedback-area" id="feedback-area">
+                    <button class="tts-btn" onclick="speakRational()" title="Read Aloud">🔊</button>
+                    <span id="feedback-text"></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- END SCREEN -->
+        <div id="end-screen" class="screen">
+            <h1>Quiz Complete!</h1>
+            <div class="score-circle">
+                <span class="score-number" id="final-score">0</span>
+                <span style="font-size: 0.8rem; text-transform: uppercase; opacity: 0.8;">Points</span>
+            </div>
+            
+            <p id="end-stats">Correct: 0 | Wrong: 0</p>
+            
+            <div class="badges-container" id="badges-container"></div>
+
+            <div style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;">
+                <button class="btn" onclick="showReviewScreen()">Review Answers</button>
+                <button class="btn" style="background: transparent; border: 2px solid var(--glass-border);" onclick="resetGame()">Play Again</button>
+            </div>
+        </div>
+
+        <!-- REVIEW SCREEN -->
+        <div id="review-screen" class="screen" style="justify-content: flex-start;">
+            <div style="width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2>Answer Review</h2>
+                <button class="btn" style="padding: 5px 15px; font-size: 0.8rem; margin: 0;" onclick="backToEndScreen()">Back</button>
+            </div>
+            
+            <div id="review-container">
+                <!-- Review cards injected here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA: 50 Questions based on Lectures 12-15 ---
+        const allQuestions = [
+            { q: "According to the lecture, acute pain is typically defined as lasting less than:", options: ["3 months", "6 weeks", "6 months", "1 year"], answer: 1, category: "Pain", explanation: "Acute pain is defined as lasting less than 6 weeks. Chronic is >6 weeks." },
+            { q: "Which step of the WHO Analgesic Ladder includes strong opioids like morphine?", options: ["Step 1", "Step 2", "Step 3", "Step 4"], answer: 2, category: "Pain", explanation: "Step 3 involves strong opioids (e.g., morphine, oxycodone) ± non-opioids ± adjuvants." },
+            { q: "What is the primary mechanism of action of NSAIDs?", options: ["Inhibition of Mu receptors", "Inhibition of Cyclooxygenase (COX)", "Inhibition of Protein Synthesis", "Blockade of Sodium Channels"], answer: 1, category: "Pain", explanation: "The main mechanism of NSAIDs is reduction of PG biosynthesis by inhibition of cyclooxygenase (COX)." },
+            { q: "Which drug is an irreversible inhibitor of COX?", options: ["Ibuprofen", "Diclofenac", "Aspirin (ASA)", "Celecoxib"], answer: 2, category: "Pain", explanation: "Acetylsalicylic Acid (ASA/Aspirin) is a non-selective irreversible COX inhibitor." },
+            { q: "Which syndrome is a specific toxicity associated with Aspirin in children?", options: ["Stevens-Johnson syndrome", "Reye syndrome", "Serotonin syndrome", "Cushing syndrome"], answer: 1, category: "Pain", explanation: "Reye syndrome (encephalopathy) is a specific side effect of Aspirin toxicity." },
+            { q: "What is the primary advantage of Celecoxib over traditional NSAIDs?", options: ["Stronger analgesia", "Less gastric side effects", "No cardiac risk", "Lower cost"], answer: 1, category: "Pain", explanation: "Celecoxib is a Selective COX-2 inhibitor, causing less gastric side effects." },
+            { q: "What is the specific antidote for Paracetamol (Acetaminophen) overdose?", options: ["Naloxone", "Flumazenil", "N-acetylcysteine", "Protamine Sulfate"], answer: 2, category: "Pain", explanation: "Management of hepatotoxicity involves N-acetylcysteine, preferably within the first 12 hours." },
+            { q: "Opioids reduce pain transmission primarily by acting on which receptor?", options: ["Beta receptors", "Mu (μ) receptors", "H1 receptors", "GABA receptors"], answer: 1, category: "Pain", explanation: "Analgesic effects of opioids are mediated via μ (Mu) receptors." },
+            { q: "Neuropathic pain arises from:", options: ["Tissue injury", "Nerve damage", "Psychological factors", "Bone fractures"], answer: 1, category: "Pain", explanation: "Neuropathic pain results from nerve damage (e.g., diabetic neuropathy)." },
+            { q: "Which drug class is used as an adjuvant for pain (e.g., Amitriptyline)?", options: ["Antidepressants", "Antibiotics", "Antivirals", "Diuretics"], answer: 0, category: "Pain", explanation: "Tricyclic antidepressants like amitriptyline are used as adjuvants to facilitate inhibitory pathways." },
+            { q: "Paracetamol differs from NSAIDs because it lacks significant:", options: ["Analgesic effects", "Antipyretic effects", "Anti-inflammatory effects", "Central effects"], answer: 2, category: "Pain", explanation: "Paracetamol has no inhibition of COX in peripheral tissues and lacks significant anti-inflammatory effects." },
+            { q: "Which NSAID is associated with Stevens-Johnson syndrome?", options: ["Ibuprofen", "Sulindac", "Naproxen", "Diclofenac"], answer: 1, category: "Pain", explanation: "Sulindac toxicity includes Stevens-Johnson syndrome." },
+            { q: "Multimodal analgesia involves:", options: ["Using high doses of one drug", "Using a combination of drugs with different modes of action", "Only using non-pharmacological methods", "Using drugs from the same class"], answer: 1, category: "Pain", explanation: "Multimodal analgesia uses a combination of drugs with different modes of action (e.g., NSAID + Opioid)." },
+            { q: "Local anesthetics like Lidocaine work by causing:", options: ["Irreversible loss of sensation", "Reversible loss of sensation", "Systemic inflammation", "Increased nerve firing"], answer: 1, category: "Pain", explanation: "Local anesthetics cause reversible loss of sensation and consciousness." },
+            { q: "Salicylism (tinnitus, vertigo) is a sign of toxicity for:", options: ["Paracetamol", "Opioids", "Aspirin", "Celecoxib"], answer: 2, category: "Pain", explanation: "Salicylism (tinnitus, vertigo, hearing loss) are often first signs of Aspirin toxicity." },
+            { q: "Indomethacin is specifically associated with which toxicity?", options: ["Hepatotoxicity", "Thrombocytopenia and agranulocytosis", "Respiratory depression", "Cardiotoxicity"], answer: 1, category: "Pain", explanation: "Indomethacin toxicity includes thrombocytopenia, agranulocytosis, and CNS effects." },
+            { q: "Which of the following is a Preferential COX-2 inhibitor?", options: ["Aspirin", "Meloxicam", "Ibuprofen", "Naproxen"], answer: 1, category: "Pain", explanation: "Meloxicam is listed as a Preferential COX-2 inhibitor." },
+            { q: "Chronic pain does NOT typically involve:", options: ["Depressed mood", "Sympathetic hyperactivity (tachycardia)", "Fatigue", "Loss of libido"], answer: 1, category: "Pain", explanation: "Chronic pain does not involve sympathetic hyperactivity but may be associated with vegetative signs." },
+            { q: "Low dose Aspirin (81 mg) is primarily used for:", options: ["Anti-inflammatory action", "Antiplatelet aggregation", "Severe pain relief", "Viral infections"], answer: 1, category: "Pain", explanation: "Low dose (81 mg) Aspirin is used for Antiplatelet aggregation." },
+            { q: "Opioids exert their effect at the spinal cord level by:", options: ["Increasing excitatory neurotransmitters", "Inhibiting excitatory neurotransmitter release", "Blocking Sodium channels", "Increasing Prostaglandins"], answer: 1, category: "Pain", explanation: "Opioids reduce pain transmission at the dorsal horn by inhibiting excitatory neurotransmitter release." },
+            { q: "Gram-positive bacteria are characterized by:", options: ["Thin peptidoglycan layer", "Thick peptidoglycan cell wall layer", "Pink color after staining", "Outer lipopolysaccharide layer"], answer: 1, category: "Infection", explanation: "Gram positive bacteria have a thick peptidoglycan cell wall layer and no outer lipopolysaccharide layer." },
+            { q: "What color do Gram-negative bacteria appear after staining?", options: ["Blue/Purple", "Green", "Pink/Red", "Clear"], answer: 2, category: "Infection", explanation: "Gram negative bacteria retain safranin and appear Pink/Red." },
+            { q: "Bacteriostatic drugs:", options: ["Directly kill bacteria", "Inhibit the growth of bacteria", "Destroy viral coats", "Are always irreversible"], answer: 1, category: "Infection", explanation: "Bacteriostatic compounds inhibit the growth of bacteria; the host immune system does the killing." },
+            { q: "Penicillins and Cephalosporins act by inhibiting:", options: ["Protein synthesis", "Nucleic acid synthesis", "Cell-wall synthesis", "Folic acid synthesis"], answer: 2, category: "Infection", explanation: "Penicillins and Cephalosporins are inhibitors of bacterial cell-wall synthesis." },
+            { q: "Which drug inhibits bacterial protein synthesis by binding to the 30S subunit?", options: ["Chloramphenicol", "Macrolides", "Aminoglycosides", "Linezolid"], answer: 2, category: "Infection", explanation: "Aminoglycosides and Tetracyclines bind to the 30S ribosomal subunit." },
+            { q: "Quinolones (e.g., Ciprofloxacin) mechanism of action involves inhibition of:", options: ["Cell wall synthesis", "DNA gyrase and Topoisomerase IV", "Folic acid synthesis", "Ribosomal 50S subunit"], answer: 1, category: "Infection", explanation: "Quinolones inhibit topoisomerase II (DNA gyrase) and topoisomerase IV, interfering with DNA synthesis." },
+            { q: "Sulfonamides and Trimethoprim inhibit the synthesis of:", options: ["Cell wall peptidoglycan", "Proteins", "Folic acid", "Cell membrane"], answer: 2, category: "Infection", explanation: "Sulfonamides and Trimethoprim are inhibitors of Folic acid synthesis." },
+            { q: "Bacterial resistance via Beta-lactamases works by:", options: ["Altering the drug receptor", "Pumping the drug out", "Breaking the lactam ring structure", "Reducing permeability"], answer: 2, category: "Infection", explanation: "Penicillinases (beta-lactamases) break the lactam ring structure of the drug." },
+            { q: "Viruses are difficult to treat because they:", options: ["Have a thick cell wall", "Use the host's metabolic machinery", "Are visible to the naked eye", "Are prokaryotic"], answer: 1, category: "Infection", explanation: "Viruses use much of the metabolic machinery of the host, making selective treatment difficult." },
+            { q: "Acyclovir is an antiviral agent primarily used for:", options: ["HIV", "Herpes (Antiherpetics)", "Influenza", "Hepatitis"], answer: 1, category: "Infection", explanation: "Acyclovir is listed under Antiherpetics." },
+            { q: "Zidovudine is classified as a:", options: ["Protease Inhibitor", "Reverse Transcriptase Inhibitor (RTI)", "Neuraminidase Inhibitor", "Uncoating inhibitor"], answer: 1, category: "Infection", explanation: "Zidovudine is a Reverse Transcriptase Inhibitor (RTI) used for HIV." },
+            { q: "Polyene macrolides like Amphotericin B work by:", options: ["Inhibiting DNA synthesis", "Binding to ergosterol to form pores", "Inhibiting 14-alpha-demethylase", "Inhibiting squalene epoxidase"], answer: 1, category: "Infection", explanation: "Amphotericin B binds with ergosterol in fungal membranes to form artificial 'pores'." },
+            { q: "Azole antifungals (e.g., Ketoconazole) inhibit the synthesis of ergosterol by inhibiting:", options: ["DNA gyrase", "14-alpha-demethylase", "Squalene epoxidase", "Beta-lactamase"], answer: 1, category: "Infection", explanation: "Azoles interfere with ergosterol synthesis by inhibiting 14-alpha-demethylase." },
+            { q: "Which antibiotic is an inhibitor of nucleic acid synthesis (RNA polymerase)?", options: ["Rifampin", "Tetracycline", "Vancomycin", "Gentamicin"], answer: 0, category: "Infection", explanation: "Rifampin inhibits DNA-dependent RNA polymerase (Nucleic acid synthesis)." },
+            { q: "Mycoses refers to diseases caused by:", options: ["Bacteria", "Viruses", "Fungi", "Prions"], answer: 2, category: "Infection", explanation: "Infectious diseases caused by fungi are called mycoses." },
+            { q: "Vancomycin is a:", options: ["Cell-wall synthesis inhibitor", "Protein synthesis inhibitor", "Folic acid inhibitor", "Antiviral"], answer: 0, category: "Infection", explanation: "Vancomycin is listed as an inhibitor of bacterial cell-wall synthesis." },
+            { q: "Which class of drugs inhibits the 50S ribosomal subunit?", options: ["Aminoglycosides", "Tetracyclines", "Macrolides", "Quinolones"], answer: 2, category: "Infection", explanation: "Macrolides, Chloramphenicol, and Clindamycin inhibit the 50S subunit." },
+            { q: "Terbinafine acts by inhibiting:", options: ["Squalene epoxidase", "14-alpha-demethylase", "Reverse transcriptase", "Topoisomerase"], answer: 0, category: "Infection", explanation: "Terbinafine works by inhibiting squalene epoxidase, reducing ergosterol." },
+            { q: "Which is a mechanism of acquired bacterial resistance?", options: ["Thickening of the nucleus", "Active transport of drug OUT of the cell", "Increasing drug permeability", "Decreasing metabolic pathways"], answer: 1, category: "Infection", explanation: "Mechanisms include actively transporting the drug out of the cell (efflux)." },
+            { q: "Clavulanic acid is often used with penicillins to:", options: ["Reduce pain", "Inhibit beta-lactamase enzymes", "Increase renal excretion", "Treat viral coinfection"], answer: 1, category: "Infection", explanation: "Clavulanic acid is a beta-lactamase inhibitor used to enhance activity." },
+            { q: "Which organism lacks both a cell wall and a cell membrane?", options: ["Bacteria", "Fungi", "Viruses", "Protozoa"], answer: 2, category: "Infection", explanation: "Viruses lack both a cell wall and a cell membrane." },
+            { q: "Which drug is a Protease Inhibitor (PI) used in HIV?", options: ["Zidovudine", "Ritonavir", "Acyclovir", "Amphotericin"], answer: 1, category: "Infection", explanation: "Ritonavir is listed as a Protease Inhibitor (PI)." },
+            { q: "Tetracyclines are considered:", options: ["Bactericidal", "Bacteriostatic", "Antifungal", "Antiviral"], answer: 1, category: "Infection", explanation: "Protein synthesis inhibitors like tetracyclines block tRNA attachment and are static." },
+            { q: "Which is NOT a principle of pain relief?", options: ["Careful assessment", "Diagnosis of cause", "Use of analgesics randomly", "Regular review"], answer: 2, category: "Pain", explanation: "Principles include assessment, diagnosis, WHO ladder use, and regular review, not random use." },
+            { q: "Opioids like morphine are typically used for:", options: ["Mild pain", "Moderate to severe pain", "Itching", "Hypertension"], answer: 1, category: "Pain", explanation: "Step 3 opioids (morphine) are used when pain persists or increases (severe)." },
+            { q: "Which bacteria retain crystal violet/iodine stain?", options: ["Gram Positive", "Gram Negative", "Viruses", "Mycobacteria"], answer: 0, category: "Infection", explanation: "Gram positive bacteria retain crystal violet/iodine and appear Blue/Purple." },
+            { q: "Imipenem belongs to which class of antibiotics?", options: ["Macrolides", "Beta-lactams", "Quinolones", "Aminoglycosides"], answer: 1, category: "Infection", explanation: "Imipenem/Meropenem are Beta-lactam drugs that inhibit cell wall synthesis." },
+            { q: "Fungi are:", options: ["Prokaryotic", "Eukaryotic", "Acellular", "Simple organisms"], answer: 1, category: "Infection", explanation: "Fungi are much more complex organisms and are eukaryotic." },
+            { q: "Inhibition of Topoisomerase II is the mechanism of:", options: ["Penicillins", "Fluoroquinolones", "Tetracyclines", "Sulfonamides"], answer: 1, category: "Infection", explanation: "Quinolones inhibit topoisomerase II (DNA gyrase)." },
+            { q: "Antimetabolites in antiviral therapy often require:", options: ["Low pH", "Metabolic activation (bioactivation)", "Sunlight", "High temperature"], answer: 1, category: "Infection", explanation: "Antimetabolites are usually prodrugs requiring metabolic activation by host-cell or viral enzymes." }
+        ];
+
+        // --- GAME STATE ---
+        let gameQuestions = [];
+        let userSession = [];
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let streak = 0;
+        let timerInterval;
+        let timeLeft = 30;
+        let maxTime = 30;
+        let correctCount = 0;
+        let audioContext = null;
+
+        // --- DOM ELEMENTS ---
+        const startScreen = document.getElementById('start-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const endScreen = document.getElementById('end-screen');
+        const reviewScreen = document.getElementById('review-screen');
+        const flashOverlay = document.getElementById('flash-overlay');
+        const modalOverlay = document.getElementById('modal-overlay');
+        const endQuizBtn = document.getElementById('end-quiz-btn');
+        
+        const qSlider = document.getElementById('q-count');
+        const qVal = document.getElementById('q-val');
+        const timeSlider = document.getElementById('time-setting');
+        const timeVal = document.getElementById('time-val');
+        const soundToggle = document.getElementById('sound-toggle');
+        
+        // --- INITIALIZATION ---
+        qSlider.addEventListener('input', (e) => {
+            qVal.textContent = e.target.value;
+        });
+
+        timeSlider.addEventListener('input', (e) => {
+            timeVal.textContent = e.target.value;
+        });
+
+        // --- SOUND ENGINE (Web Audio API) ---
+        function initAudio() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playSound(type) {
+            if (!soundToggle.checked) return;
+            if (!audioContext) initAudio();
+            if (audioContext.state === 'suspended') audioContext.resume();
+
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+
+            const now = audioContext.currentTime;
+
+            if (type === 'click') {
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(800, now);
+                oscillator.frequency.exponentialRampToValueAtTime(300, now + 0.1);
+                gainNode.gain.setValueAtTime(0.1, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                oscillator.start(now);
+                oscillator.stop(now + 0.1);
+            } 
+            else if (type === 'correct') {
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(500, now);
+                oscillator.frequency.exponentialRampToValueAtTime(1000, now + 0.2);
+                gainNode.gain.setValueAtTime(0.1, now);
+                gainNode.gain.linearRampToValueAtTime(0, now + 0.3);
+                oscillator.start(now);
+                oscillator.stop(now + 0.3);
+            } 
+            else if (type === 'wrong') {
+                oscillator.type = 'sawtooth';
+                oscillator.frequency.setValueAtTime(200, now);
+                oscillator.frequency.linearRampToValueAtTime(100, now + 0.3);
+                gainNode.gain.setValueAtTime(0.1, now);
+                gainNode.gain.linearRampToValueAtTime(0, now + 0.3);
+                oscillator.start(now);
+                oscillator.stop(now + 0.3);
+            }
+        }
+
+        // --- SPEECH SYNTHESIS ---
+        function speakRational() {
+            const text = document.getElementById('feedback-text').textContent;
+            if(!text) return;
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'en-US';
+            utterance.rate = 1.0;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // --- BACKGROUND PARTICLES ---
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        let particlesArray = [];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.size = Math.random() * 3;
+                this.speedX = Math.random() * 1 - 0.5;
+                this.speedY = Math.random() * 1 - 0.5;
+                this.color = `rgba(${Math.random()*100+100}, ${Math.random()*200+55}, 255, ${Math.random()*0.5})`;
+            }
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+                if(this.x > canvas.width) this.x = 0;
+                if(this.x < 0) this.x = canvas.width;
+                if(this.y > canvas.height) this.y = 0;
+                if(this.y < 0) this.y = canvas.height;
+            }
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function initParticles() {
+            particlesArray = [];
+            for(let i=0; i<100; i++) particlesArray.push(new Particle());
+        }
+
+        function animateParticles() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particlesArray.forEach(p => { p.update(); p.draw(); });
+            requestAnimationFrame(animateParticles);
+        }
+        initParticles();
+        animateParticles();
+
+        // --- GAME LOGIC ---
+
+        function startGame() {
+            playSound('click');
+            initAudio(); 
+            
+            const count = parseInt(qSlider.value);
+            maxTime = parseInt(timeSlider.value); 
+            
+            gameQuestions = [...allQuestions].sort(() => 0.5 - Math.random()).slice(0, count);
+            
+            score = 0;
+            streak = 0;
+            currentQuestionIndex = 0;
+            correctCount = 0;
+            userSession = []; 
+            
+            startScreen.classList.remove('active');
+            endScreen.classList.remove('active');
+            reviewScreen.classList.remove('active');
+            gameScreen.classList.add('active');
+            
+            // Show global end button
+            endQuizBtn.style.display = 'block';
+            
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            if(currentQuestionIndex >= gameQuestions.length) {
+                endGame();
+                return;
+            }
+
+            window.speechSynthesis.cancel();
+            clearInterval(timerInterval);
+            timeLeft = maxTime;
+            updateTimerUI();
+            timerInterval = setInterval(gameTimer, 1000);
+
+            document.getElementById('feedback-area').classList.remove('show-rational');
+            document.getElementById('score-display').textContent = score;
+            document.getElementById('streak-display').textContent = `🔥 ${streak}`;
+            document.getElementById('streak-display').style.animation = streak > 2 ? 'pulse-red 1s infinite' : 'none';
+            
+            const progress = (currentQuestionIndex / gameQuestions.length) * 100;
+            document.getElementById('progress-fill').style.width = `${progress}%`;
+
+            const contentArea = document.getElementById('game-content-area');
+            contentArea.classList.remove('shuffle-enter');
+            void contentArea.offsetWidth; 
+            contentArea.classList.add('shuffle-enter');
+
+            const qData = gameQuestions[currentQuestionIndex];
+            document.getElementById('question-text').innerHTML = `
+                <span class="category-badge">${qData.category}</span>
+                ${qData.q}
+            `;
+
+            const optionsCont = document.getElementById('options-container');
+            optionsCont.innerHTML = '';
+
+            qData.options.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.textContent = opt;
+                btn.onclick = () => checkAnswer(idx, btn);
+                optionsCont.appendChild(btn);
+            });
+        }
+
+        function triggerFlash(type) {
+            flashOverlay.style.backgroundColor = type === 'correct' ? 'rgba(0, 255, 150, 0.2)' : 'rgba(255, 0, 85, 0.2)';
+            flashOverlay.style.opacity = '1';
+            setTimeout(() => {
+                flashOverlay.style.opacity = '0';
+            }, 300);
+        }
+
+        function checkAnswer(selectedIdx, btnElement) {
+            clearInterval(timerInterval);
+            
+            const qData = gameQuestions[currentQuestionIndex];
+            const options = document.querySelectorAll('.option-btn');
+            const isCorrect = selectedIdx === qData.answer;
+            
+            userSession.push({
+                question: qData,
+                selectedOptIdx: selectedIdx,
+                isCorrect: isCorrect
+            });
+
+            options.forEach(btn => {
+                btn.disabled = true;
+                btn.style.cursor = 'default';
+            });
+
+            if(isCorrect) {
+                btnElement.classList.add('correct');
+                createExplosion(btnElement);
+                triggerFlash('correct');
+                playSound('correct');
+                
+                const timeBonus = Math.ceil((timeLeft / maxTime) * 50);
+                const streakBonus = streak * 10;
+                score += 100 + timeBonus + streakBonus;
+                streak++;
+                correctCount++;
+            } else {
+                btnElement.classList.add('wrong');
+                if(selectedIdx !== -1) options[qData.answer].classList.add('correct'); 
+                triggerFlash('wrong');
+                playSound('wrong');
+                streak = 0;
+            }
+
+            const fb = document.getElementById('feedback-area');
+            document.getElementById('feedback-text').innerHTML = `<strong>Rational:</strong> ${qData.explanation}`;
+            
+            setTimeout(() => {
+                fb.classList.add('show-rational');
+            }, 200);
+
+            setTimeout(() => {
+                currentQuestionIndex++;
+                loadQuestion();
+            }, 4000);
+        }
+
+        function gameTimer() {
+            timeLeft--;
+            updateTimerUI();
+            if(timeLeft <= 0) {
+                clearInterval(timerInterval);
+                playSound('wrong');
+                userSession.push({
+                    question: gameQuestions[currentQuestionIndex],
+                    selectedOptIdx: -1,
+                    isCorrect: false
+                });
+
+                streak = 0;
+                triggerFlash('wrong');
+                document.querySelectorAll('.option-btn').forEach(btn => btn.disabled = true);
+                const qData = gameQuestions[currentQuestionIndex];
+                document.querySelectorAll('.option-btn')[qData.answer].classList.add('correct');
+                
+                const fb = document.getElementById('feedback-area');
+                document.getElementById('feedback-text').innerHTML = `<strong>Time's Up!</strong> ${qData.explanation}`;
+                fb.classList.add('show-rational');
+
+                setTimeout(() => {
+                    currentQuestionIndex++;
+                    loadQuestion();
+                }, 3500);
+            }
+        }
+
+        function updateTimerUI() {
+            document.getElementById('timer-text').textContent = timeLeft;
+            const circle = document.getElementById('timer-circle');
+            const offset = 157 - (timeLeft / maxTime) * 157;
+            circle.style.strokeDashoffset = offset;
+            
+            if(timeLeft <= 5) circle.style.stroke = 'var(--accent)';
+            else circle.style.stroke = 'var(--secondary)';
+        }
+
+        // --- END GAME & REVIEW ---
+        
+        function showEndModal() {
+            playSound('click');
+            modalOverlay.style.display = 'flex';
+        }
+
+        function closeModal() {
+            playSound('click');
+            modalOverlay.style.display = 'none';
+        }
+
+        function finalizeEndGame() {
+            playSound('click');
+            closeModal();
+            endGame();
+        }
+
+        function endGame() {
+            clearInterval(timerInterval);
+            window.speechSynthesis.cancel();
+            
+            // Hide global button
+            endQuizBtn.style.display = 'none';
+            
+            gameScreen.classList.remove('active');
+            endScreen.classList.add('active');
+
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('end-stats').textContent = `Answered: ${userSession.length} | Correct: ${correctCount}`;
+
+            const badgeContainer = document.getElementById('badges-container');
+            badgeContainer.innerHTML = '';
+            
+            const badges = [];
+            if(correctCount === gameQuestions.length && gameQuestions.length > 0) badges.push("🏆 Perfectionist");
+            if(score > 2000) badges.push("⚡ Speedster");
+            if(streak >= 5) badges.push("🔥 On Fire");
+            if(badges.length === 0) badges.push("🎓 Student");
+
+            badges.forEach(b => {
+                const el = document.createElement('div');
+                el.className = 'badge';
+                el.textContent = b;
+                badgeContainer.appendChild(el);
+            });
+        }
+
+        function showReviewScreen() {
+            playSound('click');
+            endScreen.classList.remove('active');
+            reviewScreen.classList.add('active');
+            
+            const container = document.getElementById('review-container');
+            container.innerHTML = '';
+
+            userSession.forEach((item, index) => {
+                const card = document.createElement('div');
+                card.className = `review-card ${item.isCorrect ? 'correct' : 'wrong'}`;
+                
+                let optionsHTML = '';
+                item.question.options.forEach((opt, oIdx) => {
+                    let classes = 'review-opt';
+                    if(oIdx === item.question.answer) classes += ' correct-answer';
+                    if(oIdx === item.selectedOptIdx && !item.isCorrect) classes += ' wrong-answer';
+                    if(oIdx === item.selectedOptIdx) classes += ' user-choice';
+                    
+                    optionsHTML += `<div class="${classes}">${opt}</div>`;
+                });
+
+                card.innerHTML = `
+                    <div class="review-meta">Question ${index + 1}</div>
+                    <div class="review-q">${item.question.q}</div>
+                    ${optionsHTML}
+                    <div class="review-explanation"><strong>Rational:</strong> ${item.question.explanation}</div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function backToEndScreen() {
+            playSound('click');
+            reviewScreen.classList.remove('active');
+            endScreen.classList.add('active');
+        }
+
+        function resetGame() {
+            playSound('click');
+            endScreen.classList.remove('active');
+            startScreen.classList.add('active');
+        }
+
+        // --- VISUAL EFFECTS ---
+        function createExplosion(element) {
+            const rect = element.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+
+            for (let i = 0; i < 30; i++) {
+                const particle = document.createElement('div');
+                particle.classList.add('particle');
+                document.body.appendChild(particle);
+
+                const size = Math.random() * 8 + 4;
+                particle.style.width = `${size}px`;
+                particle.style.height = `${size}px`;
+                particle.style.background = `hsl(${Math.random() * 60 + 120}, 100%, 50%)`;
+                particle.style.borderRadius = '50%';
+                particle.style.left = `${centerX}px`;
+                particle.style.top = `${centerY}px`;
+
+                const x = (Math.random() - 0.5) * 200;
+                const y = (Math.random() - 0.5) * 200;
+                
+                particle.style.setProperty('--x', `${x}px`);
+                particle.style.setProperty('--y', `${y}px`);
+
+                setTimeout(() => particle.remove(), 800);
+            }
+        }
+
+    </script>
+</body>
+</html>
